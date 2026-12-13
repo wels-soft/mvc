@@ -1,0 +1,28 @@
+# Variables de entorno sensibles
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Binarios compilados de Go (Linux, Windows, macOS)
+mvc
+mvc.exe
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/dist/
+
+# Archivos de pruebas y perfiles de Go
+*.test
+*.out
+coverage.txt
+
+# Archivos temporales del sistema e IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
