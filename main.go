@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
@@ -15,9 +14,9 @@ import (
 )
 
 func main() {
-	// 1. Carga de variables de entorno desde archivo .env (si existe)
+	// 1. Carga de variables de entorno (.env opcional en producción si usa systemd EnvironmentFile)
 	if err := godotenv.Load(); err != nil {
-		log.Println("[INFO] Archivo .env no detectado; se utilizarán variables de entorno del sistema.")
+		log.Println("[INFO] Archivo .env local no encontrado; leyendo variables de entorno del sistema.")
 	}
 
 	dbHost := obtenerEnv("DB_HOST", "localhost")
@@ -28,7 +27,7 @@ func main() {
 	dbSSLMode := obtenerEnv("DB_SSLMODE", "disable")
 	appPort := obtenerEnv("APP_PORT", "8085")
 
-	// 2. Conexión a PostgreSQL mediante github.com/lib/pq
+	// 2. Conexión a PostgreSQL
 	dsn := fmt.Sprintf(
 		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 		dbHost, dbPort, dbUser, dbPass, dbName, dbSSLMode,
@@ -36,186 +35,148 @@ func main() {
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
-		log.Fatalf("[FATAL] Error al configurar el driver PostgreSQL: %v", err)
+		log.Fatalf("[FATAL] Error al inicializar driver PostgreSQL: %v", err)
 	}
 	defer db.Close()
 
 	if err := db.Ping(); err != nil {
-		log.Fatalf("[FATAL] No se pudo establecer conexión con PostgreSQL (%s:%s/%s): %v", dbHost, dbPort, dbName, err)
+		log.Fatalf("[FATAL] No fue posible conectar con PostgreSQL (%s:%s/%s): %v", dbHost, dbPort, dbName, err)
 	}
-	log.Printf("[OK] Conectado exitosamente a PostgreSQL (%s:%s/%s)", dbHost, dbPort, dbName)
+	log.Printf("[OK] Conexión establecida con PostgreSQL (%s:%s/%s)", dbHost, dbPort, dbName)
 
-	// 3. Migración automática y carga de semillas iniciales (5 categorías NIC 16)
-	if err := ejecutarMigracionYSemillas(db); err != nil {
-		log.Fatalf("[FATAL] Fallo durante la migración o inicialización de datos: %v", err)
+	// 3. Limpieza segura de esquemas ficticios previos y migración limpia (cero datos semilla)
+	if err := inicializarEsquemaLimpio(db); err != nil {
+		log.Fatalf("[FATAL] Error durante la preparación del esquema PostgreSQL: %v", err)
 	}
 
-	// 4. Inicialización de capas Modelo, Vista y Controlador
+	// 4. Inyección de dependencias MVC: Modelo -> Controlador -> Vistas
 	activoModel := models.NewActivoModel(db)
-	rutaVista := filepath.Join("views", "index.html")
-	activoController, err := controllers.NewActivoController(activoModel, rutaVista)
+	activoController, err := controllers.NewActivoController(activoModel, "views")
 	if err != nil {
-		log.Fatalf("[FATAL] Error al cargar la plantilla de la Capa Vista (%s): %v", rutaVista, err)
+		log.Fatalf("[FATAL] Error al compilar las plantillas de views/: %v", err)
 	}
 
-	// 5. Registro de rutas híbridas MVC (Vistas HTML + Endpoints API REST JSON)
+	// 5. Registro de rutas del sistema MVC
 	mux := http.NewServeMux()
 
-	// Rutas de Vistas HTML interactivas
-	mux.HandleFunc("/", activoController.Index)
+	// Vistas principales (Dashboard en raíz + 6 pestañas de categorías)
+	mux.HandleFunc("/", activoController.Dashboard)
+	mux.HandleFunc("/categoria/", activoController.VerCategoria)
+
+	// Operaciones CRUD con transacciones ACID
+	mux.HandleFunc("/activos/crear", activoController.CrearActivo)
 	mux.HandleFunc("/activos", activoController.CrearActivo)
-	mux.HandleFunc("/activos/reparar", activoController.RegistrarReparacion)
-	mux.HandleFunc("/activos/estado", activoController.CambiarEstado)
+	mux.HandleFunc("/activos/actualizar", activoController.ActualizarActivo)
+	mux.HandleFunc("/activos/eliminar", activoController.EliminarActivo)
 
-	// Rutas API REST JSON listas para consumo desde Angular / TypeScript
-	mux.HandleFunc("/api/activos", activoController.APIListarActivos)
-	mux.HandleFunc("/api/dashboard", activoController.APIObtenerDashboard)
+	// Endpoints JSON auxiliares
+	mux.HandleFunc("/api/dashboard", activoController.APIDashboard)
+	mux.HandleFunc("/api/activos", activoController.APIActivos)
 
-	direccion := ":" + appPort
-	log.Printf("[SERVIDOR MVC] Aplicación ejecutándose en http://localhost%s", direccion)
-	log.Printf("[API REST] Endpoints JSON disponibles en http://localhost%s/api/activos y http://localhost%s/api/dashboard", direccion, direccion)
-
-	if err := http.ListenAndServe(direccion, mux); err != nil {
-		log.Fatalf("[FATAL] El servidor HTTP se detuvo inesperadamente: %v", err)
+	addr := ":" + appPort
+	log.Printf("[SERVIDOR MVC] Escuchando en http://localhost%s (sin datos semilla)", addr)
+	if err := http.ListenAndServe(addr, mux); err != nil {
+		log.Fatalf("[FATAL] Servidor detenido: %v", err)
 	}
 }
 
-func obtenerEnv(clave, valorPorDefecto string) string {
-	if valor, existe := os.LookupEnv(clave); existe && valor != "" {
-		return valor
+func obtenerEnv(clave, defecto string) string {
+	if val, ok := os.LookupEnv(clave); ok && val != "" {
+		return val
 	}
-	return valorPorDefecto
+	return defecto
 }
 
-func ejecutarMigracionYSemillas(db *sql.DB) error {
-	ddl := `
-	CREATE TABLE IF NOT EXISTS activos (
-		id SERIAL PRIMARY KEY,
-		codigo_qr VARCHAR(50) UNIQUE NOT NULL,
-		nombre VARCHAR(150) NOT NULL,
-		categoria VARCHAR(60) NOT NULL,
-		estado VARCHAR(30) NOT NULL,
-		costo_inicial NUMERIC(12,2) NOT NULL,
-		valor_residual NUMERIC(12,2) NOT NULL,
-		vida_util_anios INT NOT NULL,
-		meses_uso INT NOT NULL DEFAULT 0,
-		reparaciones INT NOT NULL DEFAULT 0,
-		custodio VARCHAR(100) NOT NULL,
-		creado_en TIMESTAMP DEFAULT NOW()
-	);`
-
-	if _, err := db.Exec(ddl); err != nil {
-		return fmt.Errorf("error creando tabla activos: %w", err)
-	}
-	log.Println("[MIGRACIÓN] Tabla 'activos' verificada en PostgreSQL.")
-
-	var total int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM activos;`).Scan(&total); err != nil {
-		return fmt.Errorf("error verificando cantidad de activos: %w", err)
-	}
-
-	if total > 0 {
-		log.Printf("[SEMILLAS] La tabla 'activos' ya contiene %d registros; se omite inserción inicial.", total)
-		return nil
-	}
-
-	semillas := []models.Activo{
-		{
-			CodigoQR:      "ACT-QR-001",
-			Nombre:        "Planta Administrativa y Bodega Central",
-			Categoria:     "Edificaciones e Instalaciones",
-			Estado:        "Operativo",
-			CostoInicial:  185000.00,
-			ValorResidual: 25000.00,
-			VidaUtilAnios: 20,
-			MesesUso:      48,
-			Reparaciones:  2,
-			Custodio:      "Ing. Carlos Mendoza",
-		},
-		{
-			CodigoQR:      "ACT-QR-002",
-			Nombre:        "Generador Industrial Trifásico 150 kVA",
-			Categoria:     "Maquinaria y Equipo",
-			Estado:        "En Mantenimiento",
-			CostoInicial:  32500.00,
-			ValorResidual: 3500.00,
-			VidaUtilAnios: 10,
-			MesesUso:      36,
-			Reparaciones:  4,
-			Custodio:      "Téc. Roberto Salazar",
-		},
-		{
-			CodigoQR:      "ACT-QR-003",
-			Nombre:        "Estaciones Modulares de Directorio (Set x8)",
-			Categoria:     "Muebles y Enseres",
-			Estado:        "Operativo",
-			CostoInicial:  6800.00,
-			ValorResidual: 680.00,
-			VidaUtilAnios: 10,
-			MesesUso:      30,
-			Reparaciones:  1,
-			Custodio:      "Lic. Andrea Paredes",
-		},
-		{
-			CodigoQR:      "ACT-QR-004",
-			Nombre:        "Servidor Rack Dell PowerEdge R750",
-			Categoria:     "Equipos de Computación",
-			Estado:        "Operativo",
-			CostoInicial:  14200.00,
-			ValorResidual: 1200.00,
-			VidaUtilAnios: 3,
-			MesesUso:      18,
-			Reparaciones:  0,
-			Custodio:      "Ing. Sofía Villavicencio",
-		},
-		{
-			CodigoQR:      "ACT-QR-005",
-			Nombre:        "Camioneta Pickup 4x4 Flota Logística",
-			Categoria:     "Vehículos",
-			Estado:        "Dañado",
-			CostoInicial:  38900.00,
-			ValorResidual: 7780.00,
-			VidaUtilAnios: 5,
-			MesesUso:      42,
-			Reparaciones:  5,
-			Custodio:      "Sr. Javier Morales",
-		},
-	}
-
-	insertSQL := `
-		INSERT INTO activos (
-			codigo_qr, nombre, categoria, estado, costo_inicial,
-			valor_residual, vida_util_anios, meses_uso, reparaciones, custodio
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);`
-
+// inicializarEsquemaLimpio elimina tablas/registros ficticios heredados (activos_fijos o esquema previo con semillas)
+// y garantiza la existencia de las tablas limpias `activos` y `auditoria_movimientos` sin insertar datos de prueba.
+func inicializarEsquemaLimpio(db *sql.DB) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback()
 
-	for _, s := range semillas {
-		if _, err := tx.Exec(
-			insertSQL,
-			s.CodigoQR,
-			s.Nombre,
-			s.Categoria,
-			s.Estado,
-			s.CostoInicial,
-			s.ValorResidual,
-			s.VidaUtilAnios,
-			s.MesesUso,
-			s.Reparaciones,
-			s.Custodio,
-		); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("error insertando semilla %s: %w", s.CodigoQR, err)
+	// 1. Eliminar tabla de pruebas anterior `activos_fijos` si existiera
+	if _, err := tx.Exec(`DROP TABLE IF EXISTS activos_fijos CASCADE;`); err != nil {
+		return fmt.Errorf("error limpiando tabla heredada activos_fijos: %w", err)
+	}
+
+	// 2. Verificar si existe una tabla `activos` del esquema antiguo (con codigo_qr/datos semilla) y recrearla limpia
+	var existeTablaActivos bool
+	if err := tx.QueryRow(`
+		SELECT EXISTS (
+			SELECT 1 FROM information_schema.tables
+			WHERE table_schema = 'public' AND table_name = 'activos'
+		);
+	`).Scan(&existeTablaActivos); err != nil {
+		return err
+	}
+
+	if existeTablaActivos {
+		var tieneColumnaCodigo bool
+		if err := tx.QueryRow(`
+			SELECT EXISTS (
+				SELECT 1 FROM information_schema.columns
+				WHERE table_schema = 'public' AND table_name = 'activos' AND column_name = 'codigo'
+			);
+		`).Scan(&tieneColumnaCodigo); err != nil {
+			return err
 		}
+
+		if !tieneColumnaCodigo {
+			log.Println("[LIMPIEZA] Esquema anterior detectado en tabla 'activos'; recreando estructura limpia en $0.00.")
+			if _, err := tx.Exec(`DROP TABLE IF EXISTS activos CASCADE;`); err != nil {
+				return fmt.Errorf("error eliminando esquema anterior de activos: %w", err)
+			}
+		}
+	}
+
+	// 3. Crear tabla principal `activos`
+	ddlActivos := `
+	CREATE TABLE IF NOT EXISTS activos (
+		id SERIAL PRIMARY KEY,
+		codigo VARCHAR(60) UNIQUE NOT NULL,
+		nombre VARCHAR(180) NOT NULL,
+		categoria VARCHAR(60) NOT NULL,
+		cantidad INT NOT NULL CHECK (cantidad > 0),
+		valor_unitario NUMERIC(14,2) NOT NULL CHECK (valor_unitario >= 0),
+		valor_total NUMERIC(14,2) NOT NULL CHECK (valor_total >= 0),
+		vida_util_anios INT NOT NULL DEFAULT 0,
+		fecha_adquisicion DATE NOT NULL,
+		observacion TEXT NOT NULL DEFAULT '',
+		creado_en TIMESTAMP NOT NULL DEFAULT NOW()
+	);`
+	if _, err := tx.Exec(ddlActivos); err != nil {
+		return fmt.Errorf("error creando tabla activos: %w", err)
+	}
+
+	// 4. Crear tabla relacionada `auditoria_movimientos`
+	ddlAuditoria := `
+	CREATE TABLE IF NOT EXISTS auditoria_movimientos (
+		id SERIAL PRIMARY KEY,
+		activo_id INT NULL,
+		accion VARCHAR(20) NOT NULL CHECK (accion IN ('CREAR', 'EDITAR', 'ELIMINAR')),
+		categoria VARCHAR(60) NOT NULL,
+		detalle TEXT NOT NULL,
+		monto_afectado NUMERIC(14,2) NOT NULL DEFAULT 0,
+		fecha TIMESTAMP NOT NULL DEFAULT NOW()
+	);`
+	if _, err := tx.Exec(ddlAuditoria); err != nil {
+		return fmt.Errorf("error creando tabla auditoria_movimientos: %w", err)
+	}
+
+	// 5. Índices de rendimiento para consultas por categoría y bitácora reciente
+	if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_activos_categoria ON activos(categoria);`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS idx_auditoria_fecha ON auditoria_movimientos(fecha DESC, id DESC);`); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {
 		return err
 	}
 
-	log.Println("[SEMILLAS] Se insertaron 5 activos fijos iniciales (1 por categoría NIC 16).")
+	log.Println("[ESQUEMA OK] Tablas 'activos' y 'auditoria_movimientos' listas (0 datos semilla).")
 	return nil
 }

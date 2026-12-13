@@ -1,0 +1,501 @@
+{{define "contenido"}}
+<style>
+    .cat-banner {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--brand);
+        border-radius: var(--radius-lg);
+        padding: 1.25rem 1.4rem;
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .cat-banner-info h2 {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--slate-900);
+        letter-spacing: -0.01em;
+    }
+
+    .sri-pill {
+        display: inline-flex;
+        align-items: center;
+        margin-top: 0.35rem;
+        padding: 0.22rem 0.65rem;
+        background: var(--brand-soft);
+        color: var(--brand);
+        border: 1px solid var(--brand-border);
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    .cat-subtotal-box {
+        text-align: right;
+    }
+
+    .cat-subtotal-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--slate-500);
+    }
+
+    .cat-subtotal-val {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: var(--emerald);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .cat-subtotal-count {
+        font-size: 0.78rem;
+        color: var(--slate-500);
+    }
+
+    /* Formulario de Alta en Categoría */
+    .form-activo-grid {
+        display: grid;
+        grid-template-columns: 160px 1.6fr 120px 160px 165px;
+        gap: 0.85rem;
+        align-items: end;
+    }
+
+    .form-activo-bottom {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.85rem;
+        align-items: end;
+        margin-top: 0.85rem;
+    }
+
+    @media (max-width: 1080px) {
+        .form-activo-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+        .form-activo-bottom {
+            grid-template-columns: 1fr;
+        }
+        .cat-subtotal-box {
+            text-align: left;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .form-activo-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .preview-total {
+        font-size: 0.8rem;
+        color: var(--slate-600);
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        padding: 0.5rem 0.8rem;
+        border-radius: var(--radius-sm);
+        white-space: nowrap;
+    }
+
+    .preview-total strong {
+        color: var(--slate-900);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .row-actions {
+        display: inline-flex;
+        gap: 0.4rem;
+        align-items: center;
+    }
+
+    /* Modales (Editar y Confirmar Eliminación) */
+    .modal-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        z-index: 1200;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+        display: flex;
+    }
+
+    .modal-box {
+        background: #ffffff;
+        border-radius: var(--radius-lg);
+        width: 100%;
+        max-width: 540px;
+        box-shadow: var(--shadow-lg);
+        border: 1px solid var(--border);
+        overflow: hidden;
+    }
+
+    .modal-head {
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .modal-head h3 {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--slate-900);
+    }
+
+    .modal-close {
+        background: transparent;
+        border: none;
+        font-size: 1.25rem;
+        line-height: 1;
+        color: var(--slate-500);
+        cursor: pointer;
+        padding: 0.2rem 0.4rem;
+    }
+
+    .modal-body {
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+    }
+
+    .modal-row-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.8rem;
+    }
+
+    .modal-foot {
+        padding: 0.9rem 1.25rem;
+        background: var(--bg-subtle);
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.6rem;
+    }
+</style>
+
+<!-- Encabezado de la Categoría + Referencia Tributaria SRI + Subtotal -->
+<section class="cat-banner" aria-label="Resumen de categoría">
+    <div class="cat-banner-info">
+        <h2>{{.CategoriaActual.Nombre}}</h2>
+        <div class="sri-pill">{{.CategoriaActual.ReferenciaSRI}}</div>
+    </div>
+
+    <div class="cat-subtotal-box">
+        <div class="cat-subtotal-label">Subtotal {{.CategoriaActual.Nombre}}</div>
+        <div class="cat-subtotal-val">{{moneda .SubtotalCategoria}}</div>
+        <div class="cat-subtotal-count">{{len .Activos}} activos registrados en esta cuenta</div>
+    </div>
+</section>
+
+<!-- Formulario Limpio para Agregar Nuevo Activo -->
+<section class="card" aria-labelledby="titulo-nuevo-activo">
+    <div class="card-header">
+        <div>
+            <h3 id="titulo-nuevo-activo" class="card-title">Agregar Nuevo Activo en {{.CategoriaActual.Nombre}}</h3>
+            <p class="card-subtitle">Se asignará automáticamente vida útil SRI ({{if eq .CategoriaActual.VidaUtilAnios 0}}No depreciable{{else}}{{.CategoriaActual.VidaUtilAnios}} años{{end}}) y se registrará en transacción ACID</p>
+        </div>
+        <div class="preview-total">
+            Valor Total Calculado: <strong id="nuevoTotalPreview">$0.00</strong>
+        </div>
+    </div>
+
+    <form action="/activos/crear" method="POST">
+        <input type="hidden" name="categoria_slug" value="{{.CategoriaActual.Slug}}">
+
+        <div class="form-activo-grid">
+            <div class="field">
+                <label for="nuevo_codigo">Código *</label>
+                <input type="text" id="nuevo_codigo" name="codigo" placeholder="Ej. ACT-001" maxlength="60" required>
+            </div>
+
+            <div class="field">
+                <label for="nuevo_nombre">Nombre / Descripción *</label>
+                <input type="text" id="nuevo_nombre" name="nombre" placeholder="Descripción detallada del activo fijo" maxlength="180" required>
+            </div>
+
+            <div class="field">
+                <label for="nuevo_cantidad">Cantidad *</label>
+                <input type="number" id="nuevo_cantidad" name="cantidad" min="1" step="1" value="1" required>
+            </div>
+
+            <div class="field">
+                <label for="nuevo_unitario">Valor Unitario ($) *</label>
+                <input type="number" id="nuevo_unitario" name="valor_unitario" min="0.01" step="0.01" placeholder="0.00" required>
+            </div>
+
+            <div class="field">
+                <label for="nuevo_fecha">Fecha de Adquisición *</label>
+                <input type="date" id="nuevo_fecha" name="fecha_adquisicion" value="{{.FechaHoy}}" required>
+            </div>
+        </div>
+
+        <div class="form-activo-bottom">
+            <div class="field">
+                <label for="nuevo_obs">Observación</label>
+                <input type="text" id="nuevo_obs" name="observacion" placeholder="Número de factura, ubicación física, serie, estado o custodio (opcional)">
+            </div>
+
+            <button type="submit" class="btn btn-primary">+ Guardar Activo en {{.CategoriaActual.Nombre}}</button>
+        </div>
+    </form>
+</section>
+
+<!-- Tabla de Activos de la Categoría -->
+<section class="card" aria-labelledby="titulo-tabla-categoria">
+    <div class="card-header">
+        <div>
+            <h3 id="titulo-tabla-categoria" class="card-title">Listado de Activos &mdash; {{.CategoriaActual.Nombre}}</h3>
+            <p class="card-subtitle">Gestione modificaciones o bajas con respaldo automático en <code>auditoria_movimientos</code></p>
+        </div>
+    </div>
+
+    {{if .Activos}}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Nombre / Descripción</th>
+                    <th>Adquisición</th>
+                    <th>Vida Útil SRI</th>
+                    <th class="text-right">Cant.</th>
+                    <th class="text-right">Valor Unitario</th>
+                    <th class="text-right">Valor Total</th>
+                    <th>Observación</th>
+                    <th class="text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Activos}}
+                <tr>
+                    <td><span class="code-pill">{{.Codigo}}</span></td>
+                    <td><strong>{{.Nombre}}</strong></td>
+                    <td class="num">{{fechaCorta .FechaAdquisicion}}</td>
+                    <td class="num">
+                        {{if eq .VidaUtilAnios 0}}
+                            <span class="badge badge-neutral">No depreciable</span>
+                        {{else}}
+                            {{.VidaUtilAnios}} años
+                        {{end}}
+                    </td>
+                    <td class="num text-right">{{.Cantidad}}</td>
+                    <td class="num text-right">{{moneda .ValorUnitario}}</td>
+                    <td class="num text-right"><strong>{{moneda .ValorTotal}}</strong></td>
+                    <td style="color: var(--slate-600); max-width: 240px;">{{if .Observacion}}{{.Observacion}}{{else}}&mdash;{{end}}</td>
+                    <td class="text-right">
+                        <div class="row-actions">
+                            <button
+                                type="button"
+                                class="btn btn-outline btn-sm js-btn-editar"
+                                data-id="{{.ID}}"
+                                data-codigo="{{.Codigo}}"
+                                data-nombre="{{.Nombre}}"
+                                data-cantidad="{{.Cantidad}}"
+                                data-unitario="{{decimal2 .ValorUnitario}}"
+                                data-fecha="{{.FechaISO}}"
+                                data-observacion="{{.Observacion}}">
+                                Editar
+                            </button>
+
+                            <button
+                                type="button"
+                                class="btn btn-danger-soft btn-sm js-btn-eliminar"
+                                data-id="{{.ID}}"
+                                data-codigo="{{.Codigo}}"
+                                data-nombre="{{.Nombre}}"
+                                data-total="{{moneda .ValorTotal}}">
+                                Eliminar
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{else}}
+    <div class="empty-state">
+        <h4>No existen activos registrados en {{.CategoriaActual.Nombre}} ($0.00)</h4>
+        <p>Complete el formulario superior para registrar el primer bien dentro de esta categoría.</p>
+    </div>
+    {{end}}
+</section>
+
+<!-- Modal de Edición de Activo -->
+<div class="modal-backdrop" id="modalEditar" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditar">
+    <div class="modal-box">
+        <div class="modal-head">
+            <h3 id="tituloModalEditar">Editar Activo &mdash; {{.CategoriaActual.Nombre}}</h3>
+            <button type="button" class="modal-close" data-close-modal="modalEditar" aria-label="Cerrar">&times;</button>
+        </div>
+
+        <form action="/activos/actualizar" method="POST">
+            <input type="hidden" name="categoria_slug" value="{{.CategoriaActual.Slug}}">
+            <input type="hidden" name="id" id="edit_id">
+
+            <div class="modal-body">
+                <div class="modal-row-2">
+                    <div class="field">
+                        <label for="edit_codigo">Código *</label>
+                        <input type="text" id="edit_codigo" name="codigo" maxlength="60" required>
+                    </div>
+                    <div class="field">
+                        <label for="edit_fecha">Fecha de Adquisición *</label>
+                        <input type="date" id="edit_fecha" name="fecha_adquisicion" required>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="edit_nombre">Nombre / Descripción *</label>
+                    <input type="text" id="edit_nombre" name="nombre" maxlength="180" required>
+                </div>
+
+                <div class="modal-row-2">
+                    <div class="field">
+                        <label for="edit_cantidad">Cantidad *</label>
+                        <input type="number" id="edit_cantidad" name="cantidad" min="1" step="1" required>
+                    </div>
+                    <div class="field">
+                        <label for="edit_unitario">Valor Unitario ($) *</label>
+                        <input type="number" id="edit_unitario" name="valor_unitario" min="0.01" step="0.01" required>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="edit_obs">Observación</label>
+                    <input type="text" id="edit_obs" name="observacion">
+                </div>
+
+                <div class="preview-total">
+                    Nuevo Valor Total: <strong id="editTotalPreview">$0.00</strong>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" data-close-modal="modalEditar">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar Cambios (ACID)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de Confirmación de Eliminación -->
+<div class="modal-backdrop" id="modalEliminar" role="dialog" aria-modal="true" aria-labelledby="tituloModalEliminar">
+    <div class="modal-box" style="max-width: 460px;">
+        <div class="modal-head">
+            <h3 id="tituloModalEliminar">Confirmar Eliminación de Activo</h3>
+            <button type="button" class="modal-close" data-close-modal="modalEliminar" aria-label="Cerrar">&times;</button>
+        </div>
+
+        <form action="/activos/eliminar" method="POST">
+            <input type="hidden" name="categoria_slug" value="{{.CategoriaActual.Slug}}">
+            <input type="hidden" name="id" id="del_id">
+
+            <div class="modal-body">
+                <p style="font-size: 0.9rem; color: var(--slate-700);">
+                    ¿Está seguro de eliminar el activo <strong id="del_resumen"></strong> por un monto de <strong id="del_total"></strong>?
+                </p>
+                <p style="font-size: 0.8rem; color: var(--slate-500);">
+                    Esta operación ejecutará una transacción <code>BEGIN / COMMIT</code> borrando el registro de <code>activos</code> y dejando constancia permanente (<code>ELIMINAR</code>) en <code>auditoria_movimientos</code>.
+                </p>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" data-close-modal="modalEliminar">Cancelar</button>
+                <button type="submit" class="btn btn-danger">Sí, Eliminar Activo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        function formatoUSD(valor) {
+            if (!isFinite(valor) || valor < 0) valor = 0;
+            return '$' + valor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function vincularCalculoTotal(idCant, idUnit, idSalida) {
+            var elCant = document.getElementById(idCant);
+            var elUnit = document.getElementById(idUnit);
+            var elOut = document.getElementById(idSalida);
+            if (!elCant || !elUnit || !elOut) return function () {};
+
+            function actualizar() {
+                var c = parseFloat(elCant.value) || 0;
+                var u = parseFloat(elUnit.value) || 0;
+                elOut.textContent = formatoUSD(c * u);
+            }
+            elCant.addEventListener('input', actualizar);
+            elUnit.addEventListener('input', actualizar);
+            actualizar();
+            return actualizar;
+        }
+
+        vincularCalculoTotal('nuevo_cantidad', 'nuevo_unitario', 'nuevoTotalPreview');
+        var recalcularModalEditar = vincularCalculoTotal('edit_cantidad', 'edit_unitario', 'editTotalPreview');
+
+        var modalEditar = document.getElementById('modalEditar');
+        var modalEliminar = document.getElementById('modalEliminar');
+
+        document.querySelectorAll('.js-btn-editar').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.getElementById('edit_id').value = btn.getAttribute('data-id') || '';
+                document.getElementById('edit_codigo').value = btn.getAttribute('data-codigo') || '';
+                document.getElementById('edit_nombre').value = btn.getAttribute('data-nombre') || '';
+                document.getElementById('edit_cantidad').value = btn.getAttribute('data-cantidad') || '1';
+                document.getElementById('edit_unitario').value = btn.getAttribute('data-unitario') || '0.00';
+                document.getElementById('edit_fecha').value = btn.getAttribute('data-fecha') || '';
+                document.getElementById('edit_obs').value = btn.getAttribute('data-observacion') || '';
+                recalcularModalEditar();
+                modalEditar.classList.add('open');
+            });
+        });
+
+        document.querySelectorAll('.js-btn-eliminar').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.getElementById('del_id').value = btn.getAttribute('data-id') || '';
+                var cod = btn.getAttribute('data-codigo') || '';
+                var nom = btn.getAttribute('data-nombre') || '';
+                document.getElementById('del_resumen').textContent = '[' + cod + '] ' + nom;
+                document.getElementById('del_total').textContent = btn.getAttribute('data-total') || '$0.00';
+                modalEliminar.classList.add('open');
+            });
+        });
+
+        document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var target = document.getElementById(btn.getAttribute('data-close-modal'));
+                if (target) target.classList.remove('open');
+            });
+        });
+
+        [modalEditar, modalEliminar].forEach(function (modal) {
+            if (!modal) return;
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) modal.classList.remove('open');
+            });
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                if (modalEditar) modalEditar.classList.remove('open');
+                if (modalEliminar) modalEliminar.classList.remove('open');
+            }
+        });
+    })();
+</script>
+{{end}}

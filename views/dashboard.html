@@ -1,0 +1,206 @@
+{{define "contenido"}}
+<style>
+    .dashboard-cols {
+        display: grid;
+        grid-template-columns: 1.05fr 1.25fr;
+        gap: 1.25rem;
+        align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+        .dashboard-cols {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .cat-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+    }
+
+    .cat-bar-item {
+        padding: 0.65rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--bg-subtle);
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .cat-bar-item:hover {
+        border-color: var(--brand-border);
+        background: #ffffff;
+    }
+
+    .cat-bar-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 0.5rem;
+        margin-bottom: 0.42rem;
+    }
+
+    .cat-bar-link {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--slate-900);
+        text-decoration: none;
+    }
+
+    .cat-bar-link:hover {
+        color: var(--brand);
+        text-decoration: underline;
+    }
+
+    .cat-bar-count {
+        font-size: 0.76rem;
+        color: var(--slate-500);
+        margin-left: 0.35rem;
+        font-weight: 500;
+    }
+
+    .cat-bar-figures {
+        font-size: 0.83rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--slate-700);
+    }
+
+    .cat-bar-track {
+        width: 100%;
+        height: 9px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .cat-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+        border-radius: 999px;
+        transition: width 0.3s ease;
+    }
+
+    .zero-banner {
+        background: var(--brand-soft);
+        border: 1px solid var(--brand-border);
+        color: #1e3a8a;
+        border-radius: var(--radius-md);
+        padding: 0.85rem 1rem;
+        font-size: 0.83rem;
+        margin-bottom: 1rem;
+    }
+</style>
+
+<!-- Tarjetas KPI Superiores -->
+<section aria-label="Indicadores clave de inversión">
+    <div class="kpi-grid">
+        <article class="kpi-card">
+            <div class="kpi-label">Total de Activos Registrados</div>
+            <div class="kpi-value">{{.Dashboard.TotalActivos}}</div>
+            <div class="kpi-caption">{{.Dashboard.TotalUnidades}} bienes / unidades físicas contabilizadas</div>
+        </article>
+
+        <article class="kpi-card kpi-emerald">
+            <div class="kpi-label">Inversión Total Global ($)</div>
+            <div class="kpi-value">{{moneda .Dashboard.InversionTotal}}</div>
+            <div class="kpi-caption">Valor acumulado real en libros de adquisición</div>
+        </article>
+
+        <article class="kpi-card kpi-amber">
+            <div class="kpi-label">Categoría con Mayor Inversión</div>
+            <div class="kpi-value" style="font-size: 1.38rem;">{{.Dashboard.CategoriaMayorInversion}}</div>
+            <div class="kpi-caption">
+                {{if gt .Dashboard.MontoMayorInversion 0.0}}
+                    {{moneda .Dashboard.MontoMayorInversion}} acumulados en la categoría líder
+                {{else}}
+                    $0.00 &mdash; Sin inversiones registradas aún
+                {{end}}
+            </div>
+        </article>
+    </div>
+</section>
+
+<!-- Distribución por Categorías + Bitácora de Auditoría -->
+<div class="dashboard-cols">
+
+    <!-- Gráfico de Barras / Distribución por las 6 Categorías -->
+    <section class="card" aria-labelledby="titulo-distribucion">
+        <div class="card-header">
+            <div>
+                <h2 id="titulo-distribucion" class="card-title">Distribución de Inversión por Categoría (SRI)</h2>
+                <p class="card-subtitle">Participación porcentual y monto acumulado en las 6 cuentas patrimoniales</p>
+            </div>
+        </div>
+
+        {{if eq .Dashboard.InversionTotal 0.0}}
+        <div class="zero-banner">
+            <strong>Inventario inicial en $0.00:</strong> Aún no existen activos registrados. Haga clic en cualquiera de las categorías para dar de alta su primer bien patrimonial.
+        </div>
+        {{end}}
+
+        <div class="cat-bars">
+            {{range .Dashboard.PorCategoria}}
+            <div class="cat-bar-item">
+                <div class="cat-bar-top">
+                    <div>
+                        <a href="{{.Ruta}}" class="cat-bar-link">{{.Nombre}}</a>
+                        <span class="cat-bar-count">({{.TotalActivos}} reg.)</span>
+                    </div>
+                    <div class="cat-bar-figures">
+                        <strong>{{moneda .MontoTotal}}</strong> &middot; {{printf "%.1f" .Porcentaje}}%
+                    </div>
+                </div>
+                <div class="cat-bar-track">
+                    <div class="cat-bar-fill" style="width: {{printf "%.1f" .Porcentaje}}%;"></div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+    </section>
+
+    <!-- Tabla Compacta de Últimos Movimientos en auditoria_movimientos -->
+    <section class="card" aria-labelledby="titulo-auditoria">
+        <div class="card-header">
+            <div>
+                <h2 id="titulo-auditoria" class="card-title">Últimos Movimientos de Auditoría ACID</h2>
+                <p class="card-subtitle">Registro transaccional automático de operaciones <code>CREAR</code>, <code>EDITAR</code> y <code>ELIMINAR</code></p>
+            </div>
+        </div>
+
+        {{if .Dashboard.UltimosMovimientos}}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha / Hora</th>
+                        <th>Acción</th>
+                        <th>Categoría</th>
+                        <th>ID</th>
+                        <th>Detalle del Movimiento</th>
+                        <th class="text-right">Monto Afectado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Dashboard.UltimosMovimientos}}
+                    <tr>
+                        <td class="num" style="font-size: 0.78rem; color: var(--slate-500);">{{fechaHora .Fecha}}</td>
+                        <td><span class="badge {{badgeAccion .Accion}}">{{.Accion}}</span></td>
+                        <td style="white-space: nowrap; font-weight: 600;">{{.Categoria}}</td>
+                        <td class="num" style="color: var(--slate-500);">{{derefID .ActivoID}}</td>
+                        <td>{{.Detalle}}</td>
+                        <td class="num text-right"><strong>{{moneda .MontoAfectado}}</strong></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+        {{else}}
+        <div class="empty-state">
+            <h4>Sin movimientos en la bitácora de auditoría</h4>
+            <p>Cada alta, modificación o eliminación ejecutará una transacción SQL (<code>BEGIN / COMMIT</code>) y aparecerá registrada aquí automáticamente.</p>
+        </div>
+        {{end}}
+    </section>
+
+</div>
+{{end}}

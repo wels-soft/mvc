@@ -1,178 +1,82 @@
-# Sistema de Control de Activos Fijos, Depreciaciones (NIC 16) y Dashboards Interactivos en Go (MVC)
+# Sistema de Control Patrimonial de Activos Fijos en Go (Arquitectura MVC + Transacciones ACID)
 
-Aplicación web empresarial y modular desarrollada en **Go** (`github.com/wels-soft/mvc`) que implementa y evidencia en tiempo real el patrón arquitectónico **Modelo-Vista-Controlador (MVC)** aplicado al control contable y operativo de **Propiedades, Planta y Equipo (NIC 16)** sobre **PostgreSQL**.
-
-El sistema expone una **arquitectura híbrida**:
-1. **Renderizado Server-Side (SSR)** mediante plantillas nativas `html/template` sin dependencias externas, incluyendo un **Panel Inspector de Arquitectura MVC en tiempo real** que traza cada petición desde la Vista hasta la consulta SQL ejecutada.
-2. **API RESTful en JSON** (`/api/activos` y `/api/dashboard`) con soporte CORS lista para integrarse con clientes SPA en **Angular / TypeScript**.
+Aplicación web empresarial desarrollada en **Go** (`github.com/wels-soft/mvc`) sobre **PostgreSQL**, estructurada estrictamente bajo el patrón **Modelo-Vista-Controlador (MVC)** con operaciones **CRUD completas**, auditoría automática mediante **transacciones SQL ACID (`BEGIN` / `COMMIT` / `ROLLBACK`)**, tabla referencial de vida útil del **SRI** y arranque limpio en cero (`$0.00` y `0` activos ficticios).
 
 ---
 
-## 1. Arquitectura de Carpetas y Responsabilidades
+## 1. Estructura Modular del Proyecto
 
 ```text
 mvc/
-├── main.go                           # Punto de entrada, configuración .env, migración DDL, semillas y enrutamiento
+├── main.go                           # Punto de entrada, limpieza de esquemas heredados, migración DDL y rutas HTTP
 ├── models/
-│   └── activo_model.go               # Capa Modelo: entidades, motor lineal NIC 16 y consultas SQL exclusivas
+│   └── activo_model.go               # Capa Modelo: catálogo SRI, cálculo contable y transacciones SQL ACID
 ├── controllers/
-│   └── activo_controller.go          # Capa Controlador: validación HTTP, trazabilidad MVC y despacho HTML/JSON (0% SQL)
+│   └── activo_controller.go          # Capa Controlador: validación HTTP, cookies flash y despacho MVC (0% SQL)
 ├── views/
-│   └── index.html                    # Capa Vista: Dashboard KPI, formulario/tabla interactiva e Inspector MVC fijo
-├── .env.example                      # Plantilla de variables de entorno
-├── .gitignore                        # Exclusión de credenciales (.env) y binarios compilados
-├── go.mod                            # Definición del módulo Go y dependencias
-└── README.md                         # Documentación técnica, guía Linux y bibliografía APA 7
+│   ├── layout.html                   # Plantilla maestra: navegación de 7 pestañas y botón discreto "Inspector MVC"
+│   ├── dashboard.html                # Vista Dashboard (/): KPIs, distribución en 6 categorías y bitácora ACID
+│   └── categoria.html                # Vista por Categoría (/categoria/{slug}): alta, edición modal y eliminación
+├── .env.example                      # Ejemplo de variables de entorno
+├── .gitignore                        # Exclusión de archivos sensibles (.env) y binarios compilados
+├── go.mod                            # Definición del módulo y dependencias
+└── README.md                         # Documentación técnica y guía de despliegue
 ```
 
 ---
 
-## 2. Diagrama de Flujo de Arquitectura MVC
+## 2. Flujo Arquitectónico MVC y Transacciones ACID
 
 ```mermaid
 flowchart LR
-    subgraph Cliente["Cliente Web / SPA Angular"]
-        U["Navegador HTML5"]
-        A["Frontend Angular/TS"]
-    end
-
-    subgraph GoApp["Servidor Go (github.com/wels-soft/mvc)"]
-        R["Enrutador HTTP (main.go)"]
-        C["Capa Controlador\ncontrollers/activo_controller.go\n(Validación + Traza MVC, 0% SQL)"]
-        M["Capa Modelo\nmodels/activo_model.go\n(Cálculo NIC 16 + Consultas SQL)"]
-        V["Capa Vista\nviews/index.html\n(Dashboard + Tabla + Inspector MVC)"]
-    end
-
-    subgraph Datos["Persistencia Relacional"]
-        PG[("PostgreSQL\nTabla: activos")]
-    end
-
-    U -- "1a. GET / | POST /activos*" --> R
-    A -- "1b. GET /api/activos | /api/dashboard" --> R
-    R -- "2. Despacha petición" --> C
-    C -- "3. Invoca método de dominio" --> M
-    M -- "4. Ejecuta SQL parametrizado ($1..$n)" --> PG
-    PG -- "5. Retorna filas / confirmación" --> M
-    M -- "6. Entidades + Depreciación NIC 16 + SQL Trace" --> C
-    C -- "7a. VistaDatos + TrazaMVC" --> V
-    V -- "8a. HTML5 + CSS Corporativo" --> U
-    C -- "7b. Serialización JSON + CORS" --> A
-```
-
-### Flujo de Trazabilidad en Tiempo Real
-En cada operación (`GET /`, `POST /activos`, `POST /activos/reparar`, `POST /activos/estado`), el Controlador captura la cadena exacta de ejecución y la inyecta en el **Bloque C (Inspector MVC)** de la interfaz:
-
-```text
-[Vista: views/index.html] ──► [Controlador: ActivoController.<Método>()] ──► [Modelo: ActivoModel.<Método>()] ──► [PostgreSQL: Sentencia SQL]
+    U["Navegador Web\n(https://mvc.welssoft.net)"] -- "GET / | GET /categoria/{slug}\nPOST /activos/*" --> C["Controlador\ncontrollers/activo_controller.go\n(Validación + Cookie Flash, 0% SQL)"]
+    C -- "Invoca método" --> M["Modelo\nmodels/activo_model.go\n(Reglas SRI + Transacciones ACID)"]
+    M -- "BEGIN;\nINSERT/UPDATE/DELETE activos;\nINSERT auditoria_movimientos;\nCOMMIT;" --> PG[("PostgreSQL\nactivos +\nauditoria_movimientos")]
+    PG -- "Confirmación ACID" --> M
+    M -- "Datos + Traza SQL" --> C
+    C -- "ContextoVista" --> V["Vistas Modulares\nviews/layout.html +\ndashboard.html / categoria.html"]
+    V -- "HTML5 + Inspector MVC" --> U
 ```
 
 ---
 
-## 3. Cálculo Contable de Depreciación Lineal (NIC 16)
+## 3. Esquema Relacional y Tabla Referencial SRI
 
-Conforme a la **Norma Internacional de Contabilidad 16 (Propiedades, Planta y Equipo)**, el importe depreciable de un activo se distribuye de forma sistemática a lo largo de su vida útil estimada:
+### Tablas en PostgreSQL
+1. **`activos`**: `id` (`SERIAL PK`), `codigo` (`VARCHAR UNIQUE`), `nombre` (`VARCHAR`), `categoria` (`VARCHAR`), `cantidad` (`INT`), `valor_unitario` (`NUMERIC`), `valor_total` (`NUMERIC`), `vida_util_anios` (`INT`), `fecha_adquisicion` (`DATE`), `observacion` (`TEXT`), `creado_en` (`TIMESTAMP`).
+2. **`auditoria_movimientos`**: `id` (`SERIAL PK`), `activo_id` (`INT NULL`), `accion` (`'CREAR' | 'EDITAR' | 'ELIMINAR'`), `categoria` (`VARCHAR`), `detalle` (`TEXT`), `monto_afectado` (`NUMERIC`), `fecha` (`TIMESTAMP`).
 
-$$\text{Importe Depreciable} = \max(0,\; \text{Costo Inicial} - \text{Valor Residual})$$
-
-$$\text{Depreciación Acumulada} = \min\left(\text{Importe Depreciable},\; \frac{\text{Costo Inicial} - \text{Valor Residual}}{\text{Vida Útil (años)} \times 12} \times \text{Meses de Uso}\right)$$
-
-$$\text{Valor Neto en Libros} = \text{Costo Inicial} - \text{Depreciación Acumulada}$$
-
-Esta regla de negocio reside encapsulada en `Activo.CalcularDepreciacionNIC16()` dentro de `models/activo_model.go`, garantizando consistencia tanto en la interfaz HTML como en los endpoints `/api/*`.
-
----
-
-## 4. Catálogo de Rutas Híbridas (HTML + REST JSON)
-
-| Método | Ruta | Capa Vista / Salida | Método del Controlador | Método del Modelo |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/` | `views/index.html` | `ActivoController.Index` | `ListarActivos()` + `ObtenerEstadisticasDashboard()` |
-| `POST` | `/activos` | Redirección PRG a `/` | `ActivoController.CrearActivo` | `CrearActivo(activo)` |
-| `POST` | `/activos/reparar` | Redirección PRG a `/` | `ActivoController.RegistrarReparacion` | `RegistrarReparacion(id)` |
-| `POST` | `/activos/estado` | Redirección PRG a `/` | `ActivoController.CambiarEstado` | `CambiarEstado(id, estado)` |
-| `GET` | `/api/activos` | `application/json` | `ActivoController.APIListarActivos` | `ListarActivos()` |
-| `GET` | `/api/dashboard` | `application/json` | `ActivoController.APIObtenerDashboard` | `ObtenerEstadisticasDashboard()` |
+### Navegación y Vida Útil Referencial SRI
+| Pestaña | Ruta | Vida Útil SRI | Tasa Referencial Anual |
+| :--- | :--- | :---: | :---: |
+| **Dashboard** | `/` | — | Consolidado global + auditoría |
+| **Terrenos** | `/categoria/terrenos` | `0 años` | No depreciable |
+| **Edificios** | `/categoria/edificios` | `20 años` | `5.00%` |
+| **Maquinaria y Equipos** | `/categoria/maquinaria` | `10 años` | `10.00%` |
+| **Muebles y Enseres** | `/categoria/muebles` | `10 años` | `10.00%` |
+| **Computación** | `/categoria/computacion` | `3 años` | `33.33%` |
+| **Vehículos** | `/categoria/vehiculos` | `5 años` | `20.00%` |
 
 ---
 
-## 5. Guía de Despliegue en Linux (Ubuntu / Debian)
+## 4. Despliegue y Actualización en Linux (`systemd`)
 
-### 5.1. Instalación de Requisitos (Go y PostgreSQL)
 ```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y git curl postgresql postgresql-contrib golang-go
-sudo systemctl enable --now postgresql
-```
-
-### 5.2. Creación de Base de Datos y Usuario en PostgreSQL
-```bash
-sudo -u postgres psql << 'EOF'
-CREATE USER wels_mvc WITH PASSWORD 'ClaveSeguraProduccion2026!';
-CREATE DATABASE activos_mvc OWNER wels_mvc ENCODING 'UTF8';
-GRANT ALL PRIVILEGES ON DATABASE activos_mvc TO wels_mvc;
-EOF
-```
-
-### 5.3. Clonación, Configuración y Compilación del Binario
-```bash
-sudo mkdir -p /opt/activos-mvc
-sudo chown -R $USER:$USER /opt/activos-mvc
-git clone https://github.com/wels-soft/mvc.git /opt/activos-mvc
 cd /opt/activos-mvc
-
-cp .env.example .env
-nano .env
-# Ajustar DB_USER=wels_mvc, DB_PASS=ClaveSeguraProduccion2026!, DB_NAME=activos_mvc, APP_PORT=8085
-
+git pull origin main
 go mod tidy
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o mvc .
-chmod +x /opt/activos-mvc/mvc
+sudo systemctl restart activos-mvc.service
 ```
 
-> Al iniciar por primera vez, `main.go` ejecutará automáticamente la migración `CREATE TABLE IF NOT EXISTS activos (...)` e insertará **5 activos iniciales** (uno por categoría NIC 16) si la tabla se encuentra vacía.
-
-### 5.4. Configuración como Servicio con `systemd`
-Crear el archivo `/etc/systemd/system/activos-mvc.service`:
-
-```ini
-[Unit]
-Description=Servicio Web MVC de Control de Activos Fijos (NIC 16) en Go
-After=network.target postgresql.service
-Requires=postgresql.service
-
-[Service]
-Type=simple
-User=www-data
-Group=www-data
-WorkingDirectory=/opt/activos-mvc
-ExecStart=/opt/activos-mvc/mvc
-Restart=on-failure
-RestartSec=5
-EnvironmentFile=/opt/activos-mvc/.env
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Asignar permisos de lectura y activar el servicio:
-```bash
-sudo chown -R www-data:www-data /opt/activos-mvc
-sudo chmod 600 /opt/activos-mvc/.env
-sudo systemctl daemon-reload
-sudo systemctl enable --now activos-mvc.service
-sudo systemctl status activos-mvc.service
-```
-
-La aplicación quedará operativa en `http://<IP_SERVIDOR>:8085` y los endpoints JSON en `http://<IP_SERVIDOR>:8085/api/activos` y `http://<IP_SERVIDOR>:8085/api/dashboard`.
+Al iniciar, el binario elimina de forma segura cualquier tabla de pruebas anterior (`activos_fijos` o esquema legado con semillas) y deja listas las tablas `activos` y `auditoria_movimientos` arrancando limpiamente en `$0.00` y `0` activos, preservando en futuros reinicios todos los registros reales ingresados por el usuario.
 
 ---
 
-## 6. Referencias Bibliográficas (Formato APA 7.ª Edición)
+## 5. Referencias Bibliográficas (APA 7.ª Edición)
 
 * Donovan, A. A. A., & Kernighan, B. W. (2015). *The Go programming language*. Addison-Wesley Professional.
-* Edwards, A. (2024). *Let's Go: Learn to build professional web applications with Go* (2nd ed.). Alex Edwards.
 * Fowler, M. (2002). *Patterns of enterprise application architecture*. Addison-Wesley Professional.
-* International Accounting Standards Board. (2023). *Norma Internacional de Contabilidad 16: Propiedades, Planta y Equipo (NIC 16)*. IFRS Foundation. https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/
 * Krasner, G. E., & Pope, S. T. (1988). A description of the model-view-controller user interface paradigm in the Smalltalk-80 system. *Journal of Object-Oriented Programming*, *1*(3), 26–49.
-* PostgreSQL Global Development Group. (2025). *PostgreSQL 17 documentation*. https://www.postgresql.org/docs/current/
-* Reenskaug, T. (1979). *Models-views-controllers* [Nota técnica]. Xerox Palo Alto Research Center (PARC).
+* PostgreSQL Global Development Group. (2025). *PostgreSQL 17 documentation: Transaction isolation and ACID compliance*. https://www.postgresql.org/docs/current/transaction-iso.html
+* Servicio de Rentas Internas del Ecuador. (2024). *Reglamento para la Aplicación de la Ley de Régimen Tributario Interno (Art. 28: Depreciación de activos fijos)*. Registro Oficial del Ecuador.

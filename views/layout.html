@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.TituloPagina}}</title>
+    <style>
+        :root {
+            --bg-app: #f4f6f9;
+            --bg-card: #ffffff;
+            --bg-subtle: #f8fafc;
+            --slate-900: #0f172a;
+            --slate-800: #1e293b;
+            --slate-700: #334155;
+            --slate-600: #475569;
+            --slate-500: #64748b;
+            --slate-400: #94a3b8;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --brand: #1d4ed8;
+            --brand-hover: #1e40af;
+            --brand-soft: #eff6ff;
+            --brand-border: #bfdbfe;
+            --emerald: #059669;
+            --emerald-soft: #ecfdf5;
+            --amber: #d97706;
+            --amber-soft: #fffbeb;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --danger-soft: #fef2f2;
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 12px;
+            --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+            --shadow-lg: 0 14px 32px rgba(15, 23, 42, 0.16);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-app);
+            color: var(--slate-900);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Cabecera Superior */
+        .app-header {
+            background-color: var(--slate-900);
+            color: #ffffff;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .header-top {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 0.9rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.95rem;
+            letter-spacing: -0.03em;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+            flex-shrink: 0;
+        }
+
+        .brand-text h1 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: #f8fafc;
+        }
+
+        .brand-text p {
+            font-size: 0.76rem;
+            color: var(--slate-400);
+        }
+
+        /* Botón y Panel Desplegable Discreto: Inspector MVC */
+        .inspector-wrap {
+            position: relative;
+        }
+
+        .btn-inspector {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            background: rgba(255, 255, 255, 0.07);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 0.42rem 0.8rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-inspector:hover,
+        .btn-inspector[aria-expanded="true"] {
+            background: rgba(59, 130, 246, 0.22);
+            border-color: #60a5fa;
+            color: #ffffff;
+        }
+
+        .inspector-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #34d399;
+        }
+
+        .inspector-dot.dot-tx {
+            background: #38bdf8;
+        }
+
+        .inspector-dot.dot-err {
+            background: #f87171;
+        }
+
+        .inspector-popover {
+            display: none;
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: min(560px, 92vw);
+            background: var(--slate-900);
+            color: #f1f5f9;
+            border: 1px solid #334155;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            padding: 1rem;
+            z-index: 1000;
+        }
+
+        .inspector-popover.open {
+            display: block;
+        }
+
+        .inspector-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            padding-bottom: 0.65rem;
+            margin-bottom: 0.75rem;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .inspector-head-title {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #93c5fd;
+        }
+
+        .inspector-chip {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.72rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            background: rgba(56, 189, 248, 0.16);
+            color: #bae6fd;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .inspector-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.5rem;
+            margin-bottom: 0.65rem;
+        }
+
+        .inspector-item {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: var(--radius-sm);
+            padding: 0.45rem 0.65rem;
+        }
+
+        .inspector-label {
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--slate-400);
+            font-weight: 700;
+        }
+
+        .inspector-val {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.76rem;
+            color: #f8fafc;
+            word-break: break-word;
+            margin-top: 0.1rem;
+        }
+
+        .inspector-sql {
+            background: #090e1a;
+            border: 1px solid #334155;
+            border-radius: var(--radius-sm);
+            padding: 0.65rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.73rem;
+            color: #6ee7b7;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 220px;
+            overflow-y: auto;
+            line-height: 1.45;
+        }
+
+        /* Barra de Navegación Superior (7 Pestañas) */
+        .nav-bar-wrap {
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            box-shadow: var(--shadow-xs);
+        }
+
+        .nav-tabs {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            overflow-x: auto;
+            scrollbar-width: thin;
+        }
+
+        .nav-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.82rem 0.95rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--slate-600);
+            text-decoration: none;
+            border-bottom: 2px solid transparent;
+            white-space: nowrap;
+            transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .nav-tab:hover {
+            color: var(--brand);
+            background: var(--bg-subtle);
+        }
+
+        .nav-tab.active {
+            color: var(--brand);
+            border-bottom-color: var(--brand);
+            background: var(--brand-soft);
+        }
+
+        /* Contenedor Principal */
+        .main-content {
+            max-width: 1360px;
+            width: 100%;
+            margin: 1.5rem auto 2.5rem;
+            padding: 0 1.5rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.35rem;
+        }
+
+        /* Alertas Flash */
+        .alert {
+            padding: 0.8rem 1.1rem;
+            border-radius: var(--radius-md);
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            box-shadow: var(--shadow-xs);
+        }
+
+        .alert-exito {
+            background: var(--emerald-soft);
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-error {
+            background: var(--danger-soft);
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        /* Tarjetas y Paneles */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.35rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .card-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--slate-900);
+        }
+
+        .card-subtitle {
+            font-size: 0.8rem;
+            color: var(--slate-500);
+        }
+
+        /* KPIs */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.1rem;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 1.25rem 1.35rem;
+            box-shadow: var(--shadow-sm);
+            border-top: 3px solid var(--brand);
+        }
+
+        .kpi-card.kpi-emerald {
+            border-top-color: var(--emerald);
+        }
+
+        .kpi-card.kpi-amber {
+            border-top-color: var(--amber);
+        }
+
+        .kpi-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--slate-500);
+        }
+
+        .kpi-value {
+            font-size: 1.7rem;
+            font-weight: 800;
+            color: var(--slate-900);
+            margin: 0.35rem 0 0.2rem;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+        }
+
+        .kpi-caption {
+            font-size: 0.8rem;
+            color: var(--slate-500);
+        }
+
+        /* Tablas */
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        thead th {
+            background: var(--bg-subtle);
+            color: var(--slate-600);
+            font-weight: 700;
+            font-size: 0.74rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            text-align: left;
+            padding: 0.7rem 0.8rem;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        tbody td {
+            padding: 0.75rem 0.8rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+            color: var(--slate-800);
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .num {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .code-pill {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--brand);
+            background: var(--brand-soft);
+            border: 1px solid var(--brand-border);
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        /* Badges de Auditoría */
+        .badge {
+            display: inline-block;
+            padding: 0.18rem 0.52rem;
+            border-radius: 999px;
+            font-size: 0.71rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+
+        .badge-crear {
+            background: var(--emerald-soft);
+            color: #047857;
+            border: 1px solid #a7f3d0;
+        }
+
+        .badge-editar {
+            background: var(--brand-soft);
+            color: var(--brand);
+            border: 1px solid var(--brand-border);
+        }
+
+        .badge-eliminar {
+            background: var(--danger-soft);
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+        }
+
+        .badge-neutral {
+            background: #f1f5f9;
+            color: var(--slate-700);
+        }
+
+        /* Estados Vacíos Amigables */
+        .empty-state {
+            text-align: center;
+            padding: 2rem 1.25rem;
+            background: var(--bg-subtle);
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--radius-md);
+            color: var(--slate-600);
+        }
+
+        .empty-state h4 {
+            font-size: 0.94rem;
+            color: var(--slate-800);
+            margin-bottom: 0.25rem;
+        }
+
+        .empty-state p {
+            font-size: 0.83rem;
+            color: var(--slate-500);
+        }
+
+        /* Formularios y Botones */
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.28rem;
+        }
+
+        .field label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--slate-700);
+        }
+
+        .field input,
+        .field textarea {
+            width: 100%;
+            padding: 0.52rem 0.7rem;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            font-size: 0.86rem;
+            color: var(--slate-900);
+            background: #ffffff;
+            font-family: inherit;
+        }
+
+        .field input:focus,
+        .field textarea:focus {
+            outline: none;
+            border-color: var(--brand);
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            padding: 0.52rem 0.95rem;
+            border-radius: var(--radius-sm);
+            font-size: 0.84rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-primary {
+            background: var(--brand);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: var(--brand-hover);
+        }
+
+        .btn-outline {
+            background: #ffffff;
+            color: var(--slate-700);
+            border-color: var(--border-strong);
+        }
+
+        .btn-outline:hover {
+            background: var(--bg-subtle);
+            color: var(--slate-900);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: #ffffff;
+        }
+
+        .btn-danger:hover {
+            background: var(--danger-hover);
+        }
+
+        .btn-sm {
+            padding: 0.3rem 0.62rem;
+            font-size: 0.77rem;
+        }
+
+        .btn-danger-soft {
+            background: var(--danger-soft);
+            color: var(--danger);
+            border-color: #fecaca;
+        }
+
+        .btn-danger-soft:hover {
+            background: #fee2e2;
+        }
+
+        /* Pie de página ligero */
+        .app-footer {
+            max-width: 1360px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1rem 1.5rem 1.5rem;
+            font-size: 0.77rem;
+            color: var(--slate-500);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        @media (max-width: 680px) {
+            .header-top,
+            .nav-tabs,
+            .main-content {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <div class="header-top">
+            <a href="/" class="brand-group">
+                <span class="brand-logo">AF</span>
+                <div class="brand-text">
+                    <h1>Control Patrimonial de Activos Fijos</h1>
+                    <p>Arquitectura Go MVC &middot; Transacciones ACID en PostgreSQL &middot; Tabla Referencial SRI</p>
+                </div>
+            </a>
+
+            <!-- Botón Discreto Inspector MVC en esquina superior derecha -->
+            <div class="inspector-wrap" id="inspectorWrap">
+                <button type="button" class="btn-inspector" id="btnInspectorMVC" aria-expanded="false" aria-controls="panelInspectorMVC">
+                    <span class="inspector-dot {{if .Traza.EsError}}dot-err{{else if .Traza.EsTransaccion}}dot-tx{{end}}"></span>
+                    <span>Inspector MVC</span>
+                </button>
+
+                <div class="inspector-popover" id="panelInspectorMVC" role="region" aria-label="Trazabilidad MVC de la última petición">
+                    <div class="inspector-head">
+                        <span class="inspector-head-title">Traza de Ejecución MVC</span>
+                        <span class="inspector-chip">{{.Traza.MetodoHTTP}} {{.Traza.RutaHTTP}} &middot; {{.Traza.Timestamp}}</span>
+                    </div>
+
+                    <div class="inspector-grid">
+                        <div class="inspector-item">
+                            <div class="inspector-label">Capa Vista</div>
+                            <div class="inspector-val">{{.Traza.Vista}}</div>
+                        </div>
+                        <div class="inspector-item">
+                            <div class="inspector-label">Capa Controlador</div>
+                            <div class="inspector-val">{{.Traza.Controlador}}</div>
+                        </div>
+                        <div class="inspector-item">
+                            <div class="inspector-label">Capa Modelo</div>
+                            <div class="inspector-val">{{.Traza.Modelo}}</div>
+                        </div>
+                    </div>
+
+                    <div class="inspector-label" style="margin-bottom: 0.3rem;">
+                        {{if .Traza.EsTransaccion}}Transacción SQL ACID Ejecutada (PostgreSQL){{else}}Consulta SQL Ejecutada (PostgreSQL){{end}}
+                    </div>
+                    <pre class="inspector-sql">{{.Traza.TransaccionSQL}}</pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-bar-wrap">
+            <nav class="nav-tabs" aria-label="Navegación principal por módulos">
+                <a href="/" class="nav-tab {{if eq .PestanaActiva "dashboard"}}active{{end}}">Dashboard</a>
+                {{range .CategoriasNav}}
+                <a href="{{.Ruta}}" class="nav-tab {{if eq $.PestanaActiva .Slug}}active{{end}}">{{.Nombre}}</a>
+                {{end}}
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        {{if .Alerta}}
+        <div class="alert {{if eq .TipoAlerta "error"}}alert-error{{else}}alert-exito{{end}}" role="status">
+            <span>{{.Alerta}}</span>
+            <small>{{.Traza.Timestamp}}</small>
+        </div>
+        {{end}}
+
+        {{block "contenido" .}}{{end}}
+    </main>
+
+    <footer class="app-footer">
+        <span>Módulo Go MVC (<code>github.com/wels-soft/mvc</code>) &mdash; Persistencia Transaccional PostgreSQL</span>
+        <span>Endpoints JSON: <a href="/api/dashboard" target="_blank" rel="noopener" style="color: var(--brand);">/api/dashboard</a> &middot; <a href="/api/activos" target="_blank" rel="noopener" style="color: var(--brand);">/api/activos</a></span>
+    </footer>
+
+    <script>
+        (function () {
+            var btn = document.getElementById('btnInspectorMVC');
+            var panel = document.getElementById('panelInspectorMVC');
+            var wrap = document.getElementById('inspectorWrap');
+            if (!btn || !panel || !wrap) return;
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var abierto = panel.classList.toggle('open');
+                btn.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!wrap.contains(e.target)) {
+                    panel.classList.remove('open');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    panel.classList.remove('open');
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
